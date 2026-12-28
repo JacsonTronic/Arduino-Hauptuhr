@@ -1,0 +1,39 @@
+#ifndef _AT24C32_H
+#define _AT24C32_H 
+
+/*************************************************************************
+* Title:    C include file for the AT24C32 EEPROM mit 32K (4096x8)
+* Author:   Matthias Jacobsen
+**************************************************************************/
+
+#if (__GNUC__ * 100 + __GNUC_MINOR__) < 304
+#error "This library requires AVR-GCC 3.4 or later, update to newer AVR-GCC compiler !"
+#endif
+
+#include <avr/io.h>
+#include <stdio.h>
+
+#include "i2cmaster.h"
+
+
+//Adresse des EEPROMS für user daten
+#define Dev24C32	0xae
+
+typedef struct{
+	uint8_t on_a;
+	uint8_t minute_a;
+	uint8_t hour_a;
+	uint8_t day_a;
+	uint8_t on_b;
+	uint8_t minute_b;
+	uint8_t hour_b;
+	uint8_t day_b;
+}WECKER_t;
+
+
+void eeprom_write(WECKER_t wecker);
+WECKER_t eeprom_read (void);
+
+
+/**@}*/
+#endif
