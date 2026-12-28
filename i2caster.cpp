@@ -13,7 +13,7 @@
 #include "i2cmaster.h"
 
 
-/* define CPU frequency in Mhz here if not defined in Makefile */
+/* Define the CPU frequency in MHz here if it is not set in the Makefile. */
 #ifndef F_CPU
 #define F_CPU 4000000UL
 #endif
@@ -57,7 +57,7 @@ unsigned char i2c_start(unsigned char address)
   TWDR = address;
   TWCR = (1<<TWINT) | (1<<TWEN);
 
-  // wail until transmission completed and ACK/NACK has been received
+  // Wait until transmission is complete and the ACK/NACK has been received.
   while(!(TWCR & (1<<TWINT)));
 
   // check value of TWI Status Register. Mask prescaler bits.
@@ -96,7 +96,7 @@ void i2c_start_wait(unsigned char address)
       TWDR = address;
       TWCR = (1<<TWINT) | (1<<TWEN);
     
-      // wail until transmission completed
+      // Wait until transmission is complete.
       while(!(TWCR & (1<<TWINT)));
     
       // check value of TWI Status Register. Mask prescaler bits.
@@ -150,7 +150,7 @@ void i2c_stop(void)
 /*************************************************************************
   Send one byte to I2C device
   
-  Input:    byte to be transfered
+  Input:    byte to be transferred
   Return:   0 write successful 
             1 write failed
 *************************************************************************/

@@ -2,7 +2,7 @@
 #define _AT24C32_H 
 
 /*************************************************************************
-* Title:    C include file for the AT24C32 EEPROM mit 32K (4096x8)
+* Title:    C-Header für ein AT24C32-EEPROM mit 32 Kbit (4096 x 8 Bit)
 * Author:   Matthias Jacobsen
 **************************************************************************/
 
@@ -16,7 +16,7 @@
 #include "i2cmaster.h"
 
 
-//Adresse des EEPROMS für user daten
+// I2C-Adresse des EEPROMs für Benutzerdaten
 #define Dev24C32	0xae
 
 typedef struct{

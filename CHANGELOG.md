@@ -10,6 +10,7 @@ Dieses Protokoll fasst die Änderungen des aktuellen Projektstands zusammen. Der
 - Serielle Bedienung für Status, DST ein/aus, RTC stellen und Tochteruhr-Abgleich ergänzt.
 - Anzeige von `S` (Sommerzeit) beziehungsweise `W` (Winterzeit) am rechten Rand der zweiten Displayzeile ergänzt.
 - Bedienungsanleitung für Taster, Display und serielle Befehle in `README.md` ergänzt.
+- Rechtschreibung und Verständlichkeit der Projektkommentare geprüft und verbessert; Lizenz- und Urheberrechtshinweise der eingebundenen Bibliotheken beibehalten.
 
 ### Verifikation
 

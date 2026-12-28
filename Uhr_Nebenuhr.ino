@@ -1,52 +1,46 @@
-/* main.c -> RTC Uhr um eine NebenUhr anzusteuern
-    Created on: 24.02.2020
-    letzte änderung: 05.03.2020
-        Author: m-jac
+/* Hauptuhr zur Ansteuerung einer Nebenuhr
+    Erstellt am: 24.02.2020
+    Ursprünglicher Änderungsstand: 05.03.2020
+    Autor: m-jac
 
-      ATmega328p
-      16MHz
-      Verwendete Komponenten:
-      -> Piezo-Peeper
-      -> 2x16 Zeilen LCD
-        Anschluss eines LCDs
+    ATmega328P, 16 MHz
+    Verwendete Komponenten:
+    - Piezo-Summer
+    - 2x16-Zeichen-LCD
 
-        
-  Verwendete Datenleitungen:
-  LCD    -> ARDUINO
-  LED    -> PD5
-  RS     -> PB0
-  Enable -> PB1
-  D4     -> PB2
-  D5     -> PB3
-  D6     -> PB4
-  D7     -> PB5
-  R/W    -> GND
+    Displayanschlüsse:
+    LCD    -> Arduino
+    LED    -> PD5
+    RS     -> PB0
+    Enable -> PB1
+    D4     -> PB2
+    D5     -> PB3
+    D6     -> PB4
+    D7     -> PB5
+    R/W    -> GND
 
-  Die Uhr braucht einen Impuls Pro Minute und jede Minute um 180° phasengedreht
-  Pins für die Brücke:
-  Stecker P8:
-  -1: +5V
-  -2: PD3
-  -3: PD4
-  -4: GND
+    Die Nebenuhr benötigt einen Impuls pro Minute. Die Impulsrichtung wechselt
+    jede Minute um 180 Grad.
+    Anschlüsse der H-Brücke (Stecker P8):
+    1: +5 V
+    2: PD3
+    3: PD4
+    4: GND
 
-  Taster zu stellen der Uhr:
-  Stecker: P5
-  -1: PC1 Fast
-  -2: PC2 Vor
-  -3: PC3 Bestätigung
-  -4: GND
+    Taster zum Stellen der Uhr (Stecker P5):
+    1: PC1, Schnellvorlauf
+    2: PC2, Langsamer Vorlauf
+    3: PC3, Bestätigung
+    4: GND
 
-  LED die auf das Stellen hinweist
-  Stecker P6: PC0
+    Status-LED (Stecker P6): PC0
 
-  RTC: DS1307
-  -> tausch auf RV 3029-C2
-  
-  -----------------------------------
-  Cange log:
-  - 29.03.2020
-  Menue verbessert und und automatischen vorlauf eingenaut mit einer Stunde Puase für die Zeitumstellung
+    RTC: DS1307; im ursprünglichen Projektverlauf war ein Wechsel auf den
+    RV-3029-C2 vorgesehen.
+
+    Änderungshistorie:
+    29.03.2020: Menü verbessert und automatischen Vorlauf mit einer
+    einstündigen Pause für die Zeitumstellung ergänzt.
 */
 
 #define BRUECKE PORTD
@@ -57,7 +51,7 @@
 #define BUTTON_A  PC1
 #define BUTTON_B   PC2
 #define QUITT PC3
-#define LED_3   (1<<PD5)  // lcd hintergrundbeleuchtung
+#define LED_3   (1<<PD5)  // LCD-Hintergrundbeleuchtung
 #define SUMMER    (1<<PD7)
 
 
@@ -81,10 +75,9 @@
 #include "uart.h"
 #include "LCD.h"
 #include "DS1307.h"
-//#include "AT24C32.h"  // EEPROM mit Wecker Variablen
 RTC_t rtc;
 
-// prototypen-------------------------------------
+// Funktionsprototypen
 RTC_t read_ds3231(RTC_t rtc);
 void menu();
 void set_tochter();
@@ -121,7 +114,6 @@ char serial_status[24];
 volatile char sec_zahler;
 volatile char min_zahler;
 volatile char hr_zahler;
-//volatile char day_zahler;
 volatile bool tick;
 volatile bool m_tick;
 volatile bool hr_tick;
@@ -130,9 +122,7 @@ volatile uint8_t reboot;
 
 
 /*---------------------------------------------------
-    Timer0
-    Dimmer für das Display
-    -> von 18Uhr-07Uhr
+    Timer0: Displaybeleuchtung dimmen, nachts zwischen 19 und 6 Uhr
 */
 int pwm;
 int pwm_wert;
@@ -152,32 +142,29 @@ ISR(TIMER0_OVF_vect )
 }
 /*---------------------------------------------------
   Timer2
-  Software Uhr
-  interrupt mit 1,0ms
-  Quart von 16MHz
-  Vorteiler 64
-  max zählwert von 250 für vorteiler 64
+  Softwareuhr: Timerüberlauf etwa alle 1 ms
+  Takt: 16 MHz, Vorteiler: 64, Zähler wird auf 5 vorgeladen
 */
 int ms_zahler;
 
-ISR (TIMER2_OVF_vect) { // ab hier mit 0,0625 ms
-  TCNT2 = VORLADEWERT; // um die oben genannte ms wert zu erreichen
+ISR (TIMER2_OVF_vect) {
+  TCNT2 = VORLADEWERT;
 
-  // software Uhr
+  // Softwareuhr weiterzählen
   ms_zahler++;
   if (ms_zahler % 5)
     run_fast = 1;
-  if (ms_zahler >= 996) { // 1000 -> ist zu langsam
+  if (ms_zahler >= 996) { // ungefähr eine Sekunde
     ms_zahler = 0;
     sec_zahler++;
     tick = 1;
   }
-  if (sec_zahler >= 60) { //60
+  if (sec_zahler >= 60) {
     sec_zahler = 0;
     min_zahler++;
     m_tick = 1;
   }
-  if (min_zahler >= 60) { //60
+  if (min_zahler >= 60) {
     min_zahler = 0;
     hr_zahler++;
     hr_tick = 1;
@@ -203,21 +190,21 @@ int main(void) {
   uint8_t toggel = 1;
   char out[17];
 
-  //timer2
-  // datenleitungen zum LCD
-  DDRD |= (1 << PD5); // hinterhrund bel. -> Timer0
+  // Timer 2
+  // LCD-Datenleitungen
+  DDRD |= (1 << PD5); // LCD-Hintergrundbeleuchtung (PWM über Timer 0)
   DDRB = ((1 << PB0) | (1 << PB1) | (1 << PB2) | (1 << PB3) | (1 << PB4) | (1 << PB5));
 
-  //Peeper und Brückenansteuerung
+  // Summer und H-Brückenansteuerung
   DDRD |= ((1 << PD7) | BRUECKE_A | BRUECKE_B);  // Pins für die Brücke
 
   DDRC = 0x00;
   DDRC |= LED;
   PORTC = 0;
   PORTC |= (1 << BUTTON_A) | (1 << BUTTON_B) | (1 << QUITT);
-  // PC4-5 I2C
+  // PC4 und PC5: I2C
 
-  // Peeper test
+  // Summer kurz testen
   PORTD |= (SUMMER);
   PORTC |= (LED);
   _delay_ms(50);
@@ -253,14 +240,14 @@ int main(void) {
   light_on;
   i2c_init();
 
-  // timer2 -> Software Uhr
+  // Timer 2 für die Softwareuhr
   TCCR2A = 0;
   TCCR2B = 0;
-  TCCR2B = (1 << CS22);// teiler von 8//TCCR2B |= (1 << CS20);     // Timer on
-  TIMSK2 = (1 << TOIE2);    // überlauf interupt
+  TCCR2B = (1 << CS22); // Vorteiler 64
+  TIMSK2 = (1 << TOIE2); // Überlauf-Interrupt aktivieren
   sei();
 
-  // Prüfebn ob beim Einschalten die Taste gedrückt war?
+  // Prüfen, ob beim Einschalten die Taste gedrückt ist.
   LCD_text("  Set Clock?  ", 0, 1);
   sec_zahler = 0;
   do {
@@ -272,14 +259,14 @@ int main(void) {
   uart_puts("set Uhr\r\n");
   //---------------------------------------------------------------------
 
-  // werte im eeprom prüfen um den schritt zu überspringen
+  // Je nach Tastendruck die Tochteruhr stellen oder die RTC-Zeit übernehmen.
   //---------------------------------------------------------------------
 
-  if (set_uhr) { // Soll die Uhr nachgeführt werden?
+  if (set_uhr) { // Manuelle Einstellung der Tochteruhr wurde gewählt.
     uart_puts("Uhr nachführen\r\n");
     set_uhr = 0;
     reboot = 0;
-    //Tochter nachstellen
+    // Tochteruhr manuell stellen
     manual_clock_set_active = true;
     set_tochter_man();
     manual_clock_set_active = false;
@@ -289,21 +276,13 @@ int main(void) {
     tochter_minute = 0;
     tochter_stunde = 0;
     //---------------------------------------------------------------------
-    // TochterUhr nachführen
+    // Tochteruhr mit der Mutteruhr abgleichen
     set_tochter();
   }
   else {
-    uart_puts("Zeit von RTC Holen\r\n");
-    rtc = rtc_read(); // neue zeit von der rtc holen
- 
- 
-    //sprintf(out, "%02d:%02d:%02d\r\n",  rtc.hour, rtc.minute, rtc.second);
-    //uart_puts(out);
-    
-    //sprintf(out, "%02d.%02d.20%02d - %02d\r\n", rtc.weekday, rtc.month, rtc.year, rtc.day);
-    //uart_puts(out);
+    uart_puts("Zeit von RTC holen\r\n");
+    rtc = rtc_read();
 
-    
     sec_zahler = rtc.second;
     min_zahler = rtc.minute;
     hr_zahler = rtc.hour;
@@ -315,11 +294,11 @@ int main(void) {
   sprintf(out, "%02d.%02d.20%02d - %02d", rtc.weekday, rtc.month, rtc.year, rtc.day);
   LCD_text(out, 0, 1);
 
-  // timer0 -> Software PWM erzeugung
+  // Timer 0 für die Software-PWM der Displaybeleuchtung
   TCCR0A = 0;
   TCCR0B = 0;
-  TCCR0B = (1 << CS00);       // vorteiler CS02 CS01 CS00
-  TIMSK0 = (1 << TOIE0);      // Üblauf interupt einschalten
+  TCCR0B = (1 << CS00);       // Vorteiler 1
+  TIMSK0 = (1 << TOIE0);      // Überlauf-Interrupt aktivieren
 
 
   uart_puts("Mutter Uhr übernimmt\r\n");
@@ -329,7 +308,7 @@ int main(void) {
   uint8_t CONTROL_1 = 0;
   uint8_t CONTROL_INT = 0;
 
-  // config auslesen
+  // RTC-Konfigurationsregister auslesen
   i2c_start_wait(DevDS1307 + I2C_WRITE);
   i2c_write(CONFIG);
   i2c_rep_start(DevDS1307 + I2C_READ);
@@ -350,7 +329,7 @@ int main(void) {
     serial_service();
     run_pending_serial_sync();
 
-    if (tick) { // ausgabe der Sekunde
+    if (tick) { // Sekundentakt für die Displayaktualisierung
       tick = 0;
       char season_indicator[2] = {dst_summer ? 'S' : 'W', '\0'};
       if (reboot)
@@ -365,62 +344,61 @@ int main(void) {
       LCD_text(season_indicator, 15, 2);
 
 
-    }// if(tick)
+    }
 
-    if (m_tick) {// minuten Impuls für die Uhr
+    if (m_tick) { // Minutenimpuls für die Nebenuhr
       m_tick = 0;
-      if (gv_halt == 0) { //um die Zeit für eine stunde anzuhalten
-        Uhr_puls(); //eine miniute weiterschalten
+      if (gv_halt == 0) {
+        Uhr_puls();
       }
       else {
         if (gv_halt > 0)
           gv_halt--;
       }
-    }//if (m_tick)
+    }
 
-    // einmal pro stunde RTC auslesen und hardware Uhr korrigiren
-    // und tochter nachführen!!!!!
+    // Stündlich den Datumsstand aktualisieren und einmal täglich abgleichen.
     if (hr_tick) {
       hr_tick = 0;
-      if (hr_zahler == 8) // einmal am tag uhr nachführen
-        set_tochter(); // liest die RTC aus und führt die tochter nach
+      if (hr_zahler == 8)
+        set_tochter();
       LCD_clear();
       sprintf(out, "%02d.%02d.20%02d - %02d", rtc.weekday, rtc.month, rtc.year, rtc.day);
       LCD_text(out, 0, 1);
-    }//if hr_tick
+    }
 
-    if (! (PINC & (1 << QUITT)) ) { // soll das Menu aufgerufen werden
+    if (! (PINC & (1 << QUITT)) ) { // Menü öffnen
       menu();
       LCD_clear();
       sprintf(out, "%02d.%02d.20%02d - %02d", rtc.weekday, rtc.month, rtc.year, rtc.day);
       LCD_text(out, 0, 1);
     }
 
-    // tochter Uhr nachführen <- experimentell
+    // Manueller Minutenimpuls für die Nebenuhr
     if (! (PINC & (1 << BUTTON_B) )) {
-      Uhr_puls(); //eine miniute weiterschalten
-      _delay_ms(300); // slow
+      Uhr_puls();
+      _delay_ms(300);
     }
 
 
-  }// while 1
-}// main
+  }
+}
 
 //-----------------------------------------------------------------------------------
 uint8_t tasten_eingebe(uint8_t wert) {
   char ausgabe[16];
-  //Hinweisled einshalten
+  // Status-LED einschalten
   PORTC |= (LED);
 
   sprintf (ausgabe, "%02d   ", wert);
   LCD_text(ausgabe, 8, 2);
 
-  while ( (PINC & (1 << QUITT)) && !rtc_menu_cancelled ) { // warten auf Taste Quitt
+  while ( (PINC & (1 << QUITT)) && !rtc_menu_cancelled ) { // Auf Bestätigung warten
 
     serial_service();
     run_pending_serial_sync();
 
-    if (! (PINC & (1 << BUTTON_B) )) { // +1
+    if (! (PINC & (1 << BUTTON_B) )) { // Wert erhöhen
       wert++;
       if (wert >= 60)
         wert = 0;
@@ -429,7 +407,7 @@ uint8_t tasten_eingebe(uint8_t wert) {
       _delay_ms(200);
     }
 
-    if (! (PINC & (1 << BUTTON_A) )) { // -1
+    if (! (PINC & (1 << BUTTON_A) )) { // Wert verringern
       wert--;
       if (wert > 60)
         wert = 59;
@@ -439,7 +417,7 @@ uint8_t tasten_eingebe(uint8_t wert) {
     }
 
   }
-  //Hinweisled abschalten
+  // Status-LED ausschalten
   PORTC &= ~(LED);
   _delay_ms(50);
 
@@ -452,8 +430,6 @@ RTC_t read_ds3231(RTC_t rtc) {
 
   sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
   uart_puts(out);
-
-  //rtc_stellen();
 
   rtc = rtc_read();
 
@@ -481,22 +457,19 @@ void menu() {
     }
     else {
 
-      if (! (PINC & (1 << BUTTON_B) )) { // RTC stellen
+      if (! (PINC & (1 << BUTTON_B) )) { // RTC einstellen
         rtc_menu_editing = true;
         rtc_menu_cancelled = false;
         
-        //rtc = read_ds3231(rtc);
 sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
   uart_puts(out);
-
-  //rtc_stellen();
 
   rtc = rtc_read();
 
   sprintf(out, "\r\nMutterzeit: %02d:%02d:%02d, %02d.%02d.%02d %02d\r\n", rtc.hour, rtc.minute, rtc.second, rtc.weekday, rtc.month, rtc.year, rtc.day);
   uart_puts(out);
 
-        // Stunden einstelen
+        // Stunden einstellen
         LCD_text("Set Stunden:    ", 0, 1);
         temp = tasten_eingebe(rtc.hour);
         if (rtc_menu_cancelled) {
@@ -506,7 +479,7 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
         }
         rtc_write(HOUR, dez2bcd(temp));
 
-        // Minuten einstelen
+        // Minuten einstellen
         LCD_text("Set Minute:    ", 0, 1);
         temp = tasten_eingebe(rtc.minute);
         if (rtc_menu_cancelled) {
@@ -516,7 +489,7 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
         }
         rtc_write(MINUTE, dez2bcd(temp));
 
-        // Sekunden einstelen
+        // Sekunden einstellen
         LCD_text("Set Sekunde:    ", 0, 1);
         temp = tasten_eingebe(rtc.second);
         if (rtc_menu_cancelled) {
@@ -526,7 +499,7 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
         }
         rtc_write(SECOND, dez2bcd(temp));
 
-        // Wochentag einstelen
+        // Kalendertag einstellen
         LCD_text("Set Tag 1-31:   ", 0, 1);
         temp = tasten_eingebe(rtc.weekday);
         if (rtc_menu_cancelled) {
@@ -536,7 +509,7 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
         }
         rtc_write(DAY, dez2bcd(temp));
 
-        // Wochen Tag 1-7 einstelen
+        // Wochentag einstellen
         LCD_text("Set Weekday 1-7: ", 0, 1);
         temp = tasten_eingebe(rtc.day);
         if (rtc_menu_cancelled) {
@@ -544,9 +517,9 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
           menue = 0;
           break;
         }
-        rtc_write(WEEKDAY, (temp)); //
+        rtc_write(WEEKDAY, temp);
 
-        // Monat einstelen
+        // Monat einstellen
         LCD_text("Set Monat 1-12:  ", 0, 1);
         temp = tasten_eingebe(rtc.month);
         if (rtc_menu_cancelled) {
@@ -556,7 +529,7 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
         }
         rtc_write(MONTH, dez2bcd(temp));
 
-        // Jahr einstelen
+        // Jahr einstellen
         LCD_text("Set Jahr:        ", 0, 1);
         temp = tasten_eingebe(rtc.year);
         if (rtc_menu_cancelled) {
@@ -582,7 +555,7 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
         read_ds3231(rtc);
 
       }
-      if (! (PINC & (1 << BUTTON_A) )) { // Tochter nachführen
+      if (! (PINC & (1 << BUTTON_A) )) { // Tochteruhr abgleichen
 
         set_tochter();
         menue = 0;
@@ -635,6 +608,7 @@ void set_tochter() {
   uart_puts(out);
 
   if (diff < -1) {
+    // Ist die Tochteruhr voraus, werden ihre Impulse bis zum Gleichstand ausgesetzt.
     gv_halt = diff * (-1);
     LCD_text(" HALT ", 0, 1);
     sprintf(out, "Zeitumstellung -> %03u warten\r\n", gv_halt);
@@ -643,18 +617,19 @@ void set_tochter() {
   else {
     gv_halt = 0;
     if (diff > 1)
-      diff = diff - 1; // hier stand diff -= 1
+      diff = diff - 1;
     else
       diff = 0;
   }
 
   if (diff >= 1) {
 
-    // Tochter Uhr nach der RTC Stellen
+    // Tochteruhr auf die RTC-Zeit nachstellen
     LCD_text("Uhr stellt sich ", 0, 1);
     LCD_text("                ", 0, 2);
 
     if (diff >= (12 * 60)) {
+      // Auf einem 12-Stunden-Zifferblatt ist ein Sprung um 12 Stunden nicht sichtbar.
       impuls = diff - (12 * 60);
       ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
         hr_zahler += 12;
@@ -669,13 +644,11 @@ void set_tochter() {
       impuls = diff;
     }
 
-    uart_puts("zu korigierende Zeit: ");
+    uart_puts("Zu korrigierende Zeit: ");
     sprintf (out, "%02d:%02d -> %04d\r\n", hr_zahler, min_zahler, impuls);
     uart_puts(out);
 
     for (uint16_t i = 0; i < impuls; i++) {
-      // tochteruhr nachführen
-
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
           min_zahler++;
           if (min_zahler >= 60) {
@@ -688,14 +661,14 @@ void set_tochter() {
 
       PORTC |= (LED);
 
-      Uhr_puls(); //eine miniute weiterschalten
+      Uhr_puls();
 
       PORTC &= ~(LED);
       _delay_ms(5);
     }
   }
 
-  // zeit erreicht
+  // Abgleich abgeschlossen
   uart_puts("Zeit erreicht\r\n");
   sprintf (out, "%02d:%02d\r\n", hr_zahler, min_zahler);
   uart_puts(out);
@@ -705,27 +678,27 @@ void set_tochter() {
 }
 //------------------------------------------------------------------------------------
 void set_tochter_man() {
-  //Hinweisled anschalten
+  // Status-LED einschalten
   PORTC |= (LED);
   LCD_text("  Uhr auf 0:00  ", 0, 1);
   LCD_text("     stellen    ", 0, 2);
-  while ( (PINC & (1 << QUITT)) ) { // warten auf Taste Quitt
+  while ( (PINC & (1 << QUITT)) ) { // Auf Bestätigung warten
 
     serial_service();
     run_pending_serial_sync();
 
-    if (! (PINC & (1 << BUTTON_A) )) { // schneller vorlauf
-      if (run_fast) { // timervariable
+    if (! (PINC & (1 << BUTTON_A) )) { // Schnellvorlauf
+      if (run_fast) { // Zeitgeberfreigabe
         run_fast = 0;
-        Uhr_puls(); //eine miniute weiterschalten
+        Uhr_puls();
       }
     }
     if (! (PINC & (1 << BUTTON_B)) ) {
-      Uhr_puls(); //eine miniute weiterschalten
+      Uhr_puls();
       _delay_ms(500);
     }
   }
-  //Hinweisled abschalten
+  // Status-LED ausschalten
   PORTC &= ~(LED);
 }
 //------------------------------------------------------------------------------------
@@ -742,9 +715,9 @@ void NEG_PULS() {
 }
 
 //-----------------------
-// takt an die Uhr geben und selber entscheiden ob es Pos oder NEG sein soll
+// Impulsrichtung für den Minutenimpuls abwechselnd wählen
 
-uint8_t puls; // globale variable um die Impulsichtung des Uhrwerks zu steuern
+uint8_t puls; // Richtung des nächsten Impulses
 
 void Uhr_puls() {
   puls = !puls;
@@ -766,8 +739,8 @@ void tochter_zeit_weiter() {
 }
 
 void read_RV(uint8_t &temp){
-  // temp lesen
-  i2c_start_wait(DevDS1307 + I2C_WRITE);// 0x56<<1
+  // Zählerstand aus Register 0x20 lesen
+  i2c_start_wait(DevDS1307 + I2C_WRITE);
   i2c_write(0x20);
   i2c_rep_start(DevDS1307 + I2C_READ);
 
@@ -798,6 +771,7 @@ uint8_t days_in_month(uint16_t year, uint8_t month) {
 }
 
 uint8_t weekday_iso(uint16_t year, uint8_t month, uint8_t day) {
+  // Zellers Kongruenz berechnet den Wochentag; ISO zählt Montag als 1 und Sonntag als 7.
   int y = year;
   int m = month;
   if (m < 3) {
@@ -822,6 +796,7 @@ bool is_last_sunday(uint16_t year, uint8_t month, uint8_t day) {
 }
 
 bool store_dst_season() {
+  // 0xA6 steht für Sommerzeit, 0x5A für Winterzeit.
   uint8_t stored_value = dst_summer ? 0xA6 : 0x5A;
   eeprom_update_byte((uint8_t *)1, stored_value);
   if (eeprom_read_byte((const uint8_t *)1) != stored_value) {
@@ -850,6 +825,7 @@ void update_dst_season(RTC_t now) {
     dst_summer = now.day > transition_day ||
                  (now.day == transition_day && now.hour >= 3);
   } else {
+    // Die doppelte Stunde im Oktober ist nur mit dem gespeicherten Zustand eindeutig.
     uint8_t transition_day = last_sunday_day(full_year, 10);
     if (now.day < transition_day)
       dst_summer = true;
@@ -866,6 +842,7 @@ void update_dst_season(RTC_t now) {
 }
 
 void check_dst_transition() {
+  // Verhindert, dass dieselbe Umstellung im laufenden Betrieb erneut ausgeführt wird.
   static uint32_t last_transition_date = 0;
   uint8_t second = sec_zahler;
   if (second == dst_last_poll_second)

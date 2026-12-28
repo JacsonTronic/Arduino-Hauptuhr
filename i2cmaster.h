@@ -20,17 +20,17 @@
  Basic routines for communicating with I2C slave devices. This single master 
  implementation is limited to one bus master on the I2C bus. 
 
- This I2c library is implemented as a compact assembler software implementation of the I2C protocol 
- which runs on any AVR (i2cmaster.S) and as a TWI hardware interface for all AVR with built-in TWI hardware (twimaster.c).
+ This I2C library provides a compact software implementation of the I2C protocol
+ in assembler (i2cmaster.S) and a TWI hardware interface for AVRs with built-in TWI hardware (twimaster.c).
  Since the API for these two implementations is exactly the same, an application can be linked either against the
  software I2C implementation or the hardware I2C implementation.
 
- Use 4.7k pull-up resistor on the SDA and SCL pin.
+ Use 4.7 kOhm pull-up resistors on the SDA and SCL pins.
  
  Adapt the SCL and SDA port and pin definitions and eventually the delay routine in the module 
  i2cmaster.S to your target when using the software I2C implementation ! 
  
- Adjust the  CPU clock frequence F_CPU in twimaster.c or in the Makfile when using the TWI hardware implementaion.
+ Adjust the CPU clock frequency F_CPU in twimaster.c or in the Makefile when using the TWI hardware implementation.
 
  @note 
     The module i2cmaster.S is based on the Atmel Application Note AVR300, corrected and adapted 
@@ -60,7 +60,7 @@
      i2c_start_wait(Dev24C02+I2C_WRITE);     // set device address and write mode
      i2c_write(0x05);                        // write address = 5
      i2c_write(0x75);                        // write value 0x75 to EEPROM
-     i2c_stop();                             // set stop conditon = release bus
+     i2c_stop();                             // send stop condition and release the bus
 
 
      // read previously written value back from EEPROM address 5 
@@ -95,7 +95,7 @@
 
 //extern "C"{
 /**
- @brief initialize the I2C master interace. Need to be called only once 
+ @brief Initialize the I2C master interface. Call this function once.
  @param  void
  @return none
  */
@@ -142,7 +142,7 @@ extern void i2c_start_wait(unsigned char addr);
  
 /**
  @brief Send one byte to I2C device
- @param    data  byte to be transfered
+ @param    data  byte to be transferred
  @retval   0 write successful
  @retval   1 write failed
  */

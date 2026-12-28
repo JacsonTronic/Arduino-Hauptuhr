@@ -5,7 +5,7 @@ Title:    Interrupt UART library with receive/transmit circular buffers
 Author:   Peter Fleury <pfleury@gmx.ch>   http://jump.to/fleury
 File:     $Id: uart.h,v 1.8.2.1 2007/07/01 11:14:38 peter Exp $
 Software: AVR-GCC 4.1, AVR Libc 1.4
-Hardware: any AVR with built-in UART, tested on AT90S8515 & ATmega8 at 4 Mhz
+Hardware: any AVR with built-in UART, tested on AT90S8515 & ATmega8 at 4 MHz
 License:  GNU General Public License 
 Usage:    see Doxygen manual
 
@@ -75,8 +75,8 @@ Date        Description
  *
  *  The UART_RX_BUFFER_SIZE and UART_TX_BUFFER_SIZE constants define
  *  the size of the circular buffers in bytes. Note that these constants must be a power of 2.
- *  You may need to adapt this constants to your target and your application by adding 
- *  CDEFS += -DUART_RX_BUFFER_SIZE=nn -DUART_RX_BUFFER_SIZE=nn to your Makefile.
+ *  Adapt these constants to your target and application with the appropriate
+ *  -DUART_RX_BUFFER_SIZE and -DUART_TX_BUFFER_SIZE definitions in your Makefile.
  *
  *  @note Based on Atmel Application Note AVR306
  *  @author Peter Fleury pfleury@gmx.ch  http://jump.to/fleury
@@ -94,16 +94,15 @@ Date        Description
 ** constants and macros
 */
 
-/** @brief  UART Baudrate Expression#ifndef UART_H
-#define UART_H
- *  @param  xtalcpu  system clock in Mhz, e.g. 4000000L for 4Mhz          
- *  @param  baudrate baudrate in bps, e.g. 1200, 2400, 9600     
+/** @brief UART baud-rate divisor for normal speed mode.
+ *  @param  xtalCpu  system clock in Hz, e.g. 4000000L for 4 MHz
+ *  @param  baudRate baud rate in bps, e.g. 1200, 2400, 9600
  */
 #define UART_BAUD_SELECT(baudRate,xtalCpu) ((xtalCpu)/((baudRate)*16l)-1)
 
-/** @brief  UART Baudrate Expression for ATmega double speed mode
- *  @param  xtalcpu  system clock in Mhz, e.g. 4000000L for 4Mhz           
- *  @param  baudrate baudrate in bps, e.g. 1200, 2400, 9600     
+/** @brief UART baud-rate divisor for ATmega double-speed mode.
+ *  @param  xtalCpu  system clock in Hz, e.g. 4000000L for 4 MHz
+ *  @param  baudRate baud rate in bps, e.g. 1200, 2400, 9600
  */
 #define UART_BAUD_SELECT_DOUBLE_SPEED(baudRate,xtalCpu) (((xtalCpu)/((baudRate)*8l)-1)|0x8000)
 
@@ -184,7 +183,7 @@ extern void uart_putc(unsigned char data);
  *
  *  The string is buffered by the uart library in a circular buffer
  *  and one character at a time is transmitted to the UART using interrupts.
- *  Blocks if it can not write the whole string into the circular buffer.
+ *  Blocks if it cannot write the whole string into the circular buffer.
  * 
  *  @param   s string to be transmitted
  *  @return  none
@@ -197,7 +196,7 @@ extern void uart_puts(const char *s );
  *
  * The string is buffered by the uart library in a circular buffer
  * and one character at a time is transmitted to the UART using interrupts.
- * Blocks if it can not write the whole string into the circular buffer.
+ * Blocks if it cannot write the whole string into the circular buffer.
  *
  * @param    s program memory string to be transmitted
  * @return   none

@@ -16,7 +16,7 @@ DESCRIPTION:
     power of 2.
     
 USAGE:
-    Refere to the header file uart.h for a description of the routines. 
+    Refer to the header file uart.h for a description of the routines.
     See also example test_uart.c.
 
 NOTES:
@@ -396,7 +396,7 @@ void uart_init(unsigned int baudrate)
     /* set baud rate */
     UBRR = (unsigned char)baudrate; 
 
-    /* enable UART receiver and transmmitter and receive complete interrupt */
+    /* Enable the UART receiver, transmitter, and receive-complete interrupt. */
     UART0_CONTROL = _BV(RXCIE)|_BV(RXEN)|_BV(TXEN);
 
 #elif defined (ATMEGA_USART)

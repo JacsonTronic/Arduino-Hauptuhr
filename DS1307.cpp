@@ -22,8 +22,8 @@ RTC_t rtc_read(void) {
   return rtc;
 }
 
-void rtc_write(int adress, int data) {
-  if (adress == WEEKDAY) {//DAY
+void rtc_write(int address, int data) {
+  if (address == WEEKDAY) {
     switch (data) {
       case 0x01:
         data = 0x01;
@@ -56,7 +56,7 @@ void rtc_write(int adress, int data) {
   }
 
   i2c_start_wait(DevDS1307 + I2C_WRITE);
-  i2c_write(adress);
+  i2c_write(address);
   i2c_write(data);
   i2c_stop();
 }
@@ -129,5 +129,4 @@ void rtc_stellen() {
   rtc_write(DAY, dez2bcd(zahlen - '0'));
   rtc_write(DAY, (zahlen - '0'));
 
-  //rtc_write(CONFIG, 0x80);
 }

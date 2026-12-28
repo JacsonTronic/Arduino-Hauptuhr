@@ -17,9 +17,9 @@
 #include <ctype.h>
 
 
-//Adresse der RTC---------------
+// I2C-Adresse der RTC
 #define DevDS1307 0xAC//0xd0
-//Register der RTC
+// Registeradressen der RTC
 #define SECOND    0x08//0x00
 #define MINUTE    0x09//0x01
 #define HOUR      0x0A//0x02
@@ -27,7 +27,7 @@
 #define WEEKDAY   0x0C//0x04 //date
 #define MONTH     0x0D//0x05
 #define YEAR      0x0E//0x06
-//DS3231 zusatz
+// Zusatzregister der DS3231
 #define ALARM1_SEC 0x10//0x07
 #define ALARM1_MIN 0x11//0x08
 #define ALARM1_HR  0x12//0x09
@@ -38,7 +38,7 @@
 
 #define CONFIG      0x00//0x0E
 //#define CONTROLL    0x03//0x0F
-//#define AGING_OFSET 0x18//0x10
+//#define AGING_OFFSET 0x18//0x10
 #define TEMP    0x20//0x11
 
 
@@ -54,19 +54,14 @@ typedef struct{
 }RTC_t;
 
 
-/*
- * auslesen der RTC
- * Aushabe wahlweise auf dem LCD oder abrug verschidereber parameter
- */
-void rtc_write(int adress, int data);
+/* Einzelnes Register der RTC beschreiben. */
+void rtc_write(int address, int data);
 
-/*
- * Beschreiben eines einzellnen RTC registers
- */
+/* Aktuelle Uhrzeit und Registerwerte aus der RTC lesen. */
 RTC_t rtc_read(void);
 
 
-// selbsterklärend
+// Zwischen Binär- und BCD-Darstellung konvertieren.
 int dez2bcd(int dez);
 int bcd2dez(int bcd);
 

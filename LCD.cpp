@@ -1,45 +1,39 @@
 #include "LCD.h"
 
 void LCDInit() {
-  //DDRD |= (1 << PD5);
-  //DDRB = ((1 << PB0) | (1 << PB1) | (1 << PB2) | (1 << PB3) | (1 << PB4) | (1 << PB5));
-  //DATENDDR = ((1 << PB2) | (1 << PB3) | (1 << PB4) | (1 << PB5));
   DATENBUS = 0x00;
 
-  _delay_ms(50);			// warten bist LCD-Controller gebootet
+  _delay_ms(50); // Warten, bis der LCD-Controller bereit ist.
 
-
-  // 4-BitModus einschalten
-  // soft reset
+  // Soft-Reset im 4-Bit-Modus ausführen.
   for (uint8_t i = 0; i < 3; i++) {
     DATENBUS = 0x0C;
     senden();
-    _delay_ms(5); // eigentlich > 4,1ms
+    _delay_ms(5);
   }
-  // 4-Bit Modus einschalten
+  // 4-Bit-Modus aktivieren.
   DATENBUS = 0x08;
   senden();
-  _delay_ms(5);//_delay_us(100);	// eigentlich 100us
+  _delay_ms(5);
 
-  // eigene zeichen ins display laden
-  LCD_DAT(0x22);     //Init in 4 Bit Mode
-  for (int i = 0; i < 64; i++) { // Die benutzerdefinierten Zeichen in das Display schreiben
-    LCD_DAT(i + 64);  // 64 = 0x40 = CG-RAM Adresse 0
+  // Benutzerdefinierte Zeichen in den CG-RAM des Displays laden.
+  LCD_DAT(0x22);     // Initialisierung im 4-Bit-Modus
+  for (int i = 0; i < 64; i++) {
+    LCD_DAT(i + 64);  // 0x40 ist die Startadresse des CG-RAM.
     lcdWrite(pgm_read_byte_near(&cHddChar[i]));
   }
-  LCD_DAT (0x80);     //Set DD-Ram Adresse = 0
+  LCD_DAT (0x80);     // DDRAM-Adresse 0 setzen.
 
 
-  // ab hier im 4-Bit-Modus
-  LCD_DAT(0x28);	// Function set: 5x7 Font, 4Bit
-  LCD_DAT(0x08);	// Display Off 0x08
-  LCD_DAT(0x01);	// Display Clear 0x01
-  LCD_DAT(0x06);	// Entry Mode Set 0x0c
-  LCD_DAT(0x0C);	// Display on
+  // Display im 4-Bit-Modus konfigurieren.
+  LCD_DAT(0x28);	// 5x7-Zeichen, 4-Bit-Datenmodus
+  LCD_DAT(0x08);	// Display ausschalten
+  LCD_DAT(0x01);	// Display löschen
+  LCD_DAT(0x06);	// Cursor nach jedem Zeichen weiterschalten
+  LCD_DAT(0x0C);	// Display einschalten
 
 
 
-  //ende
   DATENBUS = 0x00;
 }
 
@@ -55,28 +49,27 @@ void lcdSend (char LCD_Data, int data) {
     rs = 1;
   else
     rs = 0;
-  //-------------High_byte------------------------------
-  DATENBUS = ( ((LCD_Data & 0xF0) >> 2) | rs );		// maske für high byte
+  // Oberes Daten-Nibble senden.
+  DATENBUS = ( ((LCD_Data & 0xF0) >> 2) | rs );
   senden();
 
-  //-------------Low_byte-------------------------------
-  DATENBUS = ( ((LCD_Data & 0x0F) << 2) | rs );	//maske das Low Byte und schiebe um 4 Bits zum MSB
+  // Unteres Daten-Nibble senden.
+  DATENBUS = ( ((LCD_Data & 0x0F) << 2) | rs );
   senden();
-  // auf das busy fag werten
-  _delay_ms(1);//_delay_us(900);
+  _delay_ms(1); // Wartezeit für die Verarbeitung des LCD-Befehls.
 }
 
 void LCD_DAT(char daten) {
-  COMMAND;	// RS löschen = Kommando
-  lcdSend(daten, 0);		// senden
+  COMMAND;	// RS zurücksetzen: Befehl senden
+  lcdSend(daten, 0);
 }
 
 void lcdWrite(char text) {
-  DATA;		// RS setzen = Daten
-  lcdSend(text, 1);		// senden
+  DATA;		// RS setzen: Zeichen senden
+  lcdSend(text, 1);
 }
 
-void LCD_POS (char LCD_data, int LCD_spalte, int LCD_zeile) { // ausgabe von anzeige Daten{
+void LCD_POS (char LCD_data, int LCD_spalte, int LCD_zeile) {
   switch (LCD_zeile) {
 
     default:
@@ -98,7 +91,7 @@ void LCD_POS (char LCD_data, int LCD_spalte, int LCD_zeile) { // ausgabe von anz
 
 
   for (uint8_t i = 0; i < LCD_spalte; i++) {
-    LCD_DAT(0x16);	// schift rechte eine stelle
+    LCD_DAT(0x16); // Cursor eine Stelle nach rechts bewegen.
   }
 
   lcdWrite(LCD_data);
