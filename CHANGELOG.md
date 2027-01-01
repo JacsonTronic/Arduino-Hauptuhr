@@ -11,6 +11,7 @@ Dieses Protokoll fasst die Änderungen des aktuellen Projektstands zusammen. Der
 - Anzeige von `S` (Sommerzeit) beziehungsweise `W` (Winterzeit) am rechten Rand der zweiten Displayzeile ergänzt.
 - Bedienungsanleitung für Taster, Display und serielle Befehle in `README.md` ergänzt.
 - Rechtschreibung und Verständlichkeit der Projektkommentare geprüft und verbessert; Lizenz- und Urheberrechtshinweise der eingebundenen Bibliotheken beibehalten.
+- Beim RTC-Abgleich warten Mutter- und Tochteruhr gemeinsam, wenn die RTC hinterherläuft; die Wartezeit richtet sich nach der RTC.
 
 ### Verifikation
 

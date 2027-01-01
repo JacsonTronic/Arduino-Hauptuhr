@@ -97,8 +97,11 @@ uint8_t weekday_iso(uint16_t year, uint8_t month, uint8_t day);
 uint8_t last_sunday_day(uint16_t year, uint8_t month);
 void update_dst_season(RTC_t now);
 bool store_dst_season();
+uint32_t rtc_second_number(RTC_t value);
 
-uint16_t gv_halt;
+volatile uint16_t gv_halt;
+uint32_t gv_halt_target_second;
+volatile uint8_t timer_second;
 uint8_t tochter_stunde;
 uint8_t tochter_minute;
 bool dst_enabled;
@@ -156,21 +159,25 @@ ISR (TIMER2_OVF_vect) {
     run_fast = 1;
   if (ms_zahler >= 996) { // ungefähr eine Sekunde
     ms_zahler = 0;
-    sec_zahler++;
     tick = 1;
-  }
-  if (sec_zahler >= 60) {
-    sec_zahler = 0;
-    min_zahler++;
-    m_tick = 1;
-  }
-  if (min_zahler >= 60) {
-    min_zahler = 0;
-    hr_zahler++;
-    hr_tick = 1;
-  }
-  if (hr_zahler >= 24) {
-    hr_zahler = 0;
+    // Keep polling time while the displayed master and daughter clocks are held.
+    timer_second++;
+    if (gv_halt == 0) {
+      sec_zahler++;
+      if (sec_zahler >= 60) {
+        sec_zahler = 0;
+        min_zahler++;
+        m_tick = 1;
+      }
+      if (min_zahler >= 60) {
+        min_zahler = 0;
+        hr_zahler++;
+        hr_tick = 1;
+      }
+      if (hr_zahler >= 24) {
+        hr_zahler = 0;
+      }
+    }
   }
 }
 
@@ -331,10 +338,14 @@ int main(void) {
 
     if (tick) { // Sekundentakt für die Displayaktualisierung
       tick = 0;
+      uint16_t hold_minutes;
+      ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        hold_minutes = gv_halt;
+      }
       char season_indicator[2] = {dst_summer ? 'S' : 'W', '\0'};
       if (reboot)
         sprintf (out, "%02d:%02d:%02d BOOT  ", hr_zahler, min_zahler, sec_zahler);
-      else if (gv_halt)
+      else if (hold_minutes)
         sprintf (out, "%02d:%02d:%02d HALT  ", hr_zahler, min_zahler, sec_zahler);
       else{
         read_RV(wert);
@@ -348,12 +359,12 @@ int main(void) {
 
     if (m_tick) { // Minutenimpuls für die Nebenuhr
       m_tick = 0;
-      if (gv_halt == 0) {
-        Uhr_puls();
+      bool clock_held;
+      ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        clock_held = gv_halt > 0;
       }
-      else {
-        if (gv_halt > 0)
-          gv_halt--;
+      if (!clock_held) {
+        Uhr_puls();
       }
     }
 
@@ -545,7 +556,10 @@ sprintf(out, "\r\nTochter: %02d:%02d:%02d", hr_zahler, min_zahler, sec_zahler);
           sec_zahler = rtc.second;
           min_zahler = rtc.minute;
           hr_zahler = rtc.hour;
+          gv_halt = 0;
+          ms_zahler = 0;
         }
+        gv_halt_target_second = 0;
         update_dst_season(rtc);
         dst_last_poll_second = 0xFF;
         rtc_menu_editing = false;
@@ -608,14 +622,23 @@ void set_tochter() {
   uart_puts(out);
 
   if (diff < -1) {
-    // Ist die Tochteruhr voraus, werden ihre Impulse bis zum Gleichstand ausgesetzt.
-    gv_halt = diff * (-1);
+    // Mutterzeit und Tochter warten gemeinsam, bis die RTC aufgeholt hat.
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+      gv_halt = diff * (-1);
+      ms_zahler = 0;
+      m_tick = 0;
+    }
+    gv_halt_target_second = rtc_second_number(rtc) + (uint32_t)(-diff) * 60UL;
     LCD_text(" HALT ", 0, 1);
     sprintf(out, "Zeitumstellung -> %03u warten\r\n", gv_halt);
     uart_puts(out);
   }
   else {
-    gv_halt = 0;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+      gv_halt = 0;
+      ms_zahler = 0;
+    }
+    gv_halt_target_second = 0;
     if (diff > 1)
       diff = diff - 1;
     else
@@ -770,6 +793,18 @@ uint8_t days_in_month(uint16_t year, uint8_t month) {
   return month_days[month - 1];
 }
 
+uint32_t rtc_second_number(RTC_t value) {
+  uint16_t year = 2000 + value.year;
+  uint32_t days = 0;
+  for (uint16_t y = 2000; y < year; y++)
+    days += (y % 400 == 0 || (y % 4 == 0 && y % 100 != 0)) ? 366UL : 365UL;
+  for (uint8_t month = 1; month < value.month; month++)
+    days += days_in_month(year, month);
+  days += value.day - 1;
+  return days * 86400UL + (uint32_t)value.hour * 3600UL +
+         (uint32_t)value.minute * 60UL + value.second;
+}
+
 uint8_t weekday_iso(uint16_t year, uint8_t month, uint8_t day) {
   // Zellers Kongruenz berechnet den Wochentag; ISO zählt Montag als 1 und Sonntag als 7.
   int y = year;
@@ -844,15 +879,34 @@ void update_dst_season(RTC_t now) {
 void check_dst_transition() {
   // Verhindert, dass dieselbe Umstellung im laufenden Betrieb erneut ausgeführt wird.
   static uint32_t last_transition_date = 0;
-  uint8_t second = sec_zahler;
+  uint8_t second = timer_second;
   if (second == dst_last_poll_second)
     return;
   dst_last_poll_second = second;
 
-  if (!dst_enabled)
+  if (!dst_enabled && gv_halt == 0)
     return;
 
   rtc = rtc_read();
+  if (gv_halt > 0) {
+    // Release both clocks when the RTC reaches their held time.
+    uint32_t now_second = rtc_second_number(rtc);
+    if (now_second >= gv_halt_target_second) {
+      ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        gv_halt = 0;
+      }
+      gv_halt_target_second = 0;
+    } else {
+      uint32_t remaining_seconds = gv_halt_target_second - now_second;
+      uint32_t remaining_minutes = (remaining_seconds + 59UL) / 60UL;
+      ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        gv_halt = remaining_minutes > 0xFFFFUL ? 0xFFFF : remaining_minutes;
+      }
+    }
+  }
+  if (!dst_enabled)
+    return;
+
   uint16_t full_year = 2000 + rtc.year;
   if (!is_last_sunday(full_year, rtc.month, rtc.day) || rtc.minute != 0)
     return;
@@ -879,13 +933,6 @@ void check_dst_transition() {
   store_dst_season();
   if (rtc_menu_editing)
     rtc_menu_cancelled = true;
-  if (fall_back) {
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-      sec_zahler = rtc.second;
-      min_zahler = rtc.minute;
-      hr_zahler = rtc.hour;
-    }
-  }
   if (spring_forward)
     uart_puts_P("DST: Sommerzeit\r\n");
   else
@@ -1031,9 +1078,14 @@ void serial_command(char *command) {
     }
 
     rtc = rtc_read();
-    sec_zahler = rtc.second;
-    min_zahler = rtc.minute;
-    hr_zahler = rtc.hour;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+      sec_zahler = rtc.second;
+      min_zahler = rtc.minute;
+      hr_zahler = rtc.hour;
+      gv_halt = 0;
+      ms_zahler = 0;
+    }
+    gv_halt_target_second = 0;
     update_dst_season(rtc);
     tick = 0;
     m_tick = 0;

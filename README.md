@@ -40,6 +40,8 @@ Beispiel für das Zeitformat: `TIME 2026-12-28 22:50:00`
 
 `TIME` stellt die Mutteruhr/RTC, startet aber nicht automatisch den Tochterabgleich. Danach bei Bedarf `SYNC` senden.
 
+Wenn die RTC beim Abgleich hinter der Mutter-/Tochterzeit liegt, halten beide Uhren gemeinsam an, bis die RTC dieselbe Zeit erreicht. Die Wartezeit wird anhand der RTC bestimmt.
+
 ## Automatische Zeitumstellung
 
 Bei aktivierter DST-Automatik gelten die EU-Regeln:
