@@ -994,7 +994,7 @@ bool parse_fixed_number(const char *text, uint8_t start, uint8_t width, uint16_t
 
 void serial_command(char *command) {
   if (strcmp(command, "HELP") == 0) {
-    uart_puts_P("HELP | STATUS | DST ON/OFF | TIME YYYY-MM-DD HH:MM:SS | SYNC\r\n");
+    uart_puts_P("HELP | STATUS | DST ON/OFF | TIME YYYY-MM-DD HH:MM:SS | SYNC | PULSE +N (1-10)\r\n");
     return;
   }
 
@@ -1012,6 +1012,52 @@ void serial_command(char *command) {
     sprintf_P(serial_status, PSTR("; Tochter %02u:%02u\r\n"),
             (unsigned int)tochter_stunde, (unsigned int)tochter_minute);
     uart_puts(serial_status);
+    return;
+  }
+
+  if (strncmp(command, "PULSE", 5) == 0 &&
+      (command[5] == '\0' || command[5] == ' ')) {
+    const char *argument = command + 5;
+    while (*argument == ' ')
+      argument++;
+    bool valid = *argument++ == '+';
+    while (*argument == ' ')
+      argument++;
+
+    uint8_t count = 0;
+    bool has_digit = false;
+    while (*argument >= '0' && *argument <= '9') {
+      has_digit = true;
+      uint8_t digit = *argument++ - '0';
+      if (count > 10 || (count == 10 && digit > 0)) {
+        valid = false;
+      } else {
+        count = count * 10 + digit;
+      }
+    }
+    while (*argument == ' ')
+      argument++;
+    valid = valid && has_digit && count >= 1 && count <= 10 && *argument == '\0';
+    if (!valid) {
+      uart_puts_P("ERR use PULSE +N (1-10); pulses only advance the daughter\r\n");
+      return;
+    }
+
+    bool operation_blocked;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+      operation_blocked = gv_halt > 0;
+    }
+    if (manual_clock_set_active || rtc_menu_editing || serial_sync_requested ||
+        operation_blocked) {
+      uart_puts_P("ERR finish the current clock operation first\r\n");
+      return;
+    }
+
+    for (uint8_t i = 0; i < count; i++)
+      Uhr_puls();
+    uart_puts_P("OK daughter advanced by ");
+    uart_putc('0' + count);
+    uart_puts_P(" minute impulses; polarity alternated\r\n");
     return;
   }
 

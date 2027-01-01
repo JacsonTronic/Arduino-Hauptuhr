@@ -35,10 +35,13 @@ Serielle Verbindung: **9600 Baud, 8 Datenbits, keine Parität, 1 Stoppbit (9600 
 | `DST OFF` | Automatische Umstellung ausschalten und speichern |
 | `TIME YYYY-MM-DD HH:MM:SS` | RTC mit lokaler Zeit stellen; gültige Jahre: 2000–2099 |
 | `SYNC` | Tochteruhr jetzt mit der RTC abgleichen |
+| `PULSE +N` | Tochter um 1 bis 10 Minutenimpulse weiterstellen, z. B. `PULSE +1` oder `PULSE +4` |
 
 Beispiel für das Zeitformat: `TIME 2026-12-28 22:50:00`
 
 `TIME` stellt die Mutteruhr/RTC, startet aber nicht automatisch den Tochterabgleich. Danach bei Bedarf `SYNC` senden.
+
+`PULSE +N` sendet genau N Impulse und beendet sich danach. Die Impulspolarität wird intern bei jedem Schritt gewechselt. Dabei wird nur der Tochterzeit-Zähler aktualisiert; die Mutterzeit bleibt unverändert. Rückwärtsimpulse werden nicht unterstützt.
 
 Wenn die RTC beim Abgleich hinter der Mutter-/Tochterzeit liegt, halten beide Uhren gemeinsam an, bis die RTC dieselbe Zeit erreicht. Die Wartezeit wird anhand der RTC bestimmt.
 

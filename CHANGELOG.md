@@ -12,6 +12,7 @@ Dieses Protokoll fasst die Änderungen des aktuellen Projektstands zusammen. Der
 - Bedienungsanleitung für Taster, Display und serielle Befehle in `README.md` ergänzt.
 - Rechtschreibung und Verständlichkeit der Projektkommentare geprüft und verbessert; Lizenz- und Urheberrechtshinweise der eingebundenen Bibliotheken beibehalten.
 - Beim RTC-Abgleich warten Mutter- und Tochteruhr gemeinsam, wenn die RTC hinterherläuft; die Wartezeit richtet sich nach der RTC.
+- Serieller Einmalbefehl `PULSE +N` ergänzt: 1–10 Tochterimpulse mit intern alternierender Polarität, ohne die Mutterzeit zu verändern.
 
 ### Verifikation
 
