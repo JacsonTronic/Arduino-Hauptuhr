@@ -12,10 +12,11 @@ Dieses Protokoll fasst die Änderungen des aktuellen Projektstands zusammen. Der
 - Bedienungsanleitung für Taster, Display und serielle Befehle in `README.md` ergänzt.
 - Rechtschreibung und Verständlichkeit der Projektkommentare geprüft und verbessert; Lizenz- und Urheberrechtshinweise der eingebundenen Bibliotheken beibehalten.
 - Beim RTC-Abgleich warten Mutter- und Tochteruhr gemeinsam, wenn die RTC hinterherläuft; die Wartezeit richtet sich nach der RTC.
-- Serieller Einmalbefehl `PULSE +N` ergänzt: 1–10 Tochterimpulse mit intern alternierender Polarität, ohne die Mutterzeit zu verändern.
+- Serieller Tochterzeit-Abgleich ergänzt: tatsächliche Tochteranzeige eingeben, kleine Abweichungen automatisch korrigieren und größere Korrekturen bestätigen lassen.
+- `PULSE +N` entfernt, damit manuelle Impulse den internen Tochterzeit-Stand nicht unerkannt verschieben; STATUS kennzeichnet die Tochterzeit als Firmware-Modell.
 
 ### Verifikation
 
-- Für ATmega328P kompiliert und auf der Hardware programmiert; Flash-Inhalt per avrdude verifiziert.
-- Serieller Live-Status auf der Hardware geprüft.
+- Aktueller Stand für ATmega328P kompiliert; die neue Tochterzeit-Korrektur wurde noch nicht auf die Hardware geladen oder live getestet.
+- Der vorherige Firmwarestand wurde auf der Hardware programmiert und sein Flash-Inhalt per avrdude verifiziert.
 - DST-Grenzfälle für Saisonbestimmung geprüft; ein realer Zeitwechsel wurde nicht ausgelöst.

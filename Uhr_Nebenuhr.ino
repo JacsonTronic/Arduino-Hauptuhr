@@ -111,8 +111,10 @@ bool rtc_menu_editing;
 bool rtc_menu_cancelled;
 bool manual_clock_set_active;
 bool serial_sync_requested;
+bool daughter_sync_confirmation_pending;
+uint32_t daughter_sync_confirmation_second;
 uint8_t dst_last_poll_second = 0xFF;
-char serial_status[24];
+char serial_status[32];
 #define VORLADEWERT 5
 volatile char sec_zahler;
 volatile char min_zahler;
@@ -994,7 +996,7 @@ bool parse_fixed_number(const char *text, uint8_t start, uint8_t width, uint16_t
 
 void serial_command(char *command) {
   if (strcmp(command, "HELP") == 0) {
-    uart_puts_P("HELP | STATUS | DST ON/OFF | TIME YYYY-MM-DD HH:MM:SS | SYNC | PULSE +N (1-10)\r\n");
+    uart_puts_P("HELP | STATUS | DST ON/OFF | TIME YYYY-MM-DD HH:MM:SS | SYNC | DAUGHTER HH:MM [CONFIRM] | DAUGHTER CANCEL\r\n");
     return;
   }
 
@@ -1009,7 +1011,7 @@ void serial_command(char *command) {
     else
       uart_puts_P("; DST OFF; Season ");
     uart_putc(dst_summer ? 'S' : 'W');
-    sprintf_P(serial_status, PSTR("; Tochter %02u:%02u\r\n"),
+    sprintf_P(serial_status, PSTR("; Tochter (Modell) %02u:%02u\r\n"),
             (unsigned int)tochter_stunde, (unsigned int)tochter_minute);
     uart_puts(serial_status);
     return;
@@ -1017,35 +1019,33 @@ void serial_command(char *command) {
 
   if (strncmp(command, "PULSE", 5) == 0 &&
       (command[5] == '\0' || command[5] == ' ')) {
-    const char *argument = command + 5;
-    while (*argument == ' ')
-      argument++;
-    bool valid = *argument++ == '+';
-    while (*argument == ' ')
-      argument++;
+    uart_puts_P("ERR PULSE removed; use DAUGHTER HH:MM\r\n");
+    return;
+  }
 
-    uint8_t count = 0;
-    bool has_digit = false;
-    while (*argument >= '0' && *argument <= '9') {
-      has_digit = true;
-      uint8_t digit = *argument++ - '0';
-      if (count > 10 || (count == 10 && digit > 0)) {
-        valid = false;
-      } else {
-        count = count * 10 + digit;
-      }
-    }
-    while (*argument == ' ')
-      argument++;
-    valid = valid && has_digit && count >= 1 && count <= 10 && *argument == '\0';
-    if (!valid) {
-      uart_puts_P("ERR use PULSE +N (1-10); pulses only advance the daughter\r\n");
+  if (strcmp(command, "DAUGHTER CANCEL") == 0) {
+    daughter_sync_confirmation_pending = false;
+    uart_puts_P("OK daughter correction cancelled\r\n");
+    return;
+  }
+
+  if (strncmp(command, "DAUGHTER ", 9) == 0) {
+    uint16_t hour, minute;
+    bool confirmed = strlen(command) == 22 &&
+                     strcmp(command + 14, " CONFIRM") == 0;
+    bool valid_format = (strlen(command) == 14 || confirmed) &&
+                        command[11] == ':' &&
+                        parse_fixed_number(command, 9, 2, hour) &&
+                        parse_fixed_number(command, 12, 2, minute) &&
+                        hour < 24 && minute < 60;
+    if (!valid_format) {
+      uart_puts_P("ERR use DAUGHTER HH:MM [CONFIRM]\r\n");
       return;
     }
 
     bool operation_blocked;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-      operation_blocked = gv_halt > 0;
+      operation_blocked = gv_halt > 0 || m_tick;
     }
     if (manual_clock_set_active || rtc_menu_editing || serial_sync_requested ||
         operation_blocked) {
@@ -1053,11 +1053,56 @@ void serial_command(char *command) {
       return;
     }
 
-    for (uint8_t i = 0; i < count; i++)
+    if (confirmed) {
+      rtc = rtc_read();
+      uint32_t now_second = rtc_second_number(rtc);
+      if (!daughter_sync_confirmation_pending ||
+          now_second < daughter_sync_confirmation_second ||
+          now_second - daughter_sync_confirmation_second > 60UL) {
+        daughter_sync_confirmation_pending = false;
+        uart_puts_P("ERR confirmation expired; enter DAUGHTER HH:MM again\r\n");
+        return;
+      }
+    } else {
+      daughter_sync_confirmation_pending = false;
+      rtc = rtc_read();
+    }
+
+    uint16_t daughter_minutes = hour * 60 + minute;
+    uint16_t mother_minutes = rtc.hour * 60 + rtc.minute;
+    uint16_t difference = (mother_minutes + 1440 - daughter_minutes) % 1440;
+    if (difference >= 720) {
+      daughter_sync_confirmation_pending = false;
+      uart_puts_P("ERR daughter time is ahead or ambiguous; no pulses sent\r\n");
+      return;
+    }
+
+    if (!confirmed && difference > 10) {
+      daughter_sync_confirmation_pending = true;
+      daughter_sync_confirmation_second = rtc_second_number(rtc);
+      uart_puts_P("OK daughter is behind by ");
+      char correction_message[12];
+      sprintf(correction_message, "%u", difference);
+      uart_puts(correction_message);
+      uart_puts_P(" min; reread the daughter, then send DAUGHTER HH:MM CONFIRM, or DAUGHTER CANCEL\r\n");
+      return;
+    }
+
+    daughter_sync_confirmation_pending = false;
+    tochter_stunde = hour;
+    tochter_minute = minute;
+    for (uint16_t i = 0; i < difference; i++)
       Uhr_puls();
-    uart_puts_P("OK daughter advanced by ");
-    uart_putc('0' + count);
-    uart_puts_P(" minute impulses; polarity alternated\r\n");
+
+    if (difference == 0) {
+      uart_puts_P("OK daughter time recorded; no correction needed\r\n");
+    } else {
+      uart_puts_P("OK daughter corrected by ");
+      char correction_message[12];
+      sprintf(correction_message, "%u", difference);
+      uart_puts(correction_message);
+      uart_puts_P(" minute impulses; polarity alternated\r\n");
+    }
     return;
   }
 
@@ -1082,6 +1127,7 @@ void serial_command(char *command) {
       uart_puts_P("ERR finish manual clock setting first\r\n");
       return;
     }
+    daughter_sync_confirmation_pending = false;
     serial_sync_requested = true;
     uart_puts_P("OK daughter sync queued\r\n");
     return;
